@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tempo — focus timer with ambient sound</title>
+<meta name="description" content="Tempo is a focus timer that plays rain, wind and café soundscapes it synthesises itself. No audio files, no sign-up.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23f4efe6'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%236f8f6a' stroke-width='3'/%3E%3Cpath d='M16 10v6l4 3' stroke='%231e2a24' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --cream:#f4efe6;
+    --cream-2:#ece5d8;
+    --ink:#1e2a24;
+    --ink-soft:#6b7a70;
+    --sage:#6f8f6a;
+    --sage-soft:#c9d8c4;
+    --clay:#b9714f;
+    --card:#fffdf9;
+    --shadow:0 18px 40px -24px rgba(30,42,36,.45);
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--cream);color:var(--ink);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;line-height:1.5;
+    background-image:radial-gradient(1200px 600px at 80% -10%,#fbf8f2 0%,rgba(251,248,242,0) 60%);
+    min-height:100vh;
+  }
+  .wrap{max-width:1060px;margin:0 auto;padding:28px 22px 64px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:22px}
+  .logo{display:flex;align-items:center;gap:11px}
+  .logo .mark{width:26px;height:26px;border-radius:50%;border:3px solid var(--sage);position:relative}
+  .logo .mark::after{content:"";position:absolute;left:50%;top:6px;width:2px;height:9px;background:var(--ink);transform:translateX(-50%)}
+  .logo b{font-family:var(--serif);font-size:21px;letter-spacing:-.01em;font-weight:600}
+  .logo span{font-size:12px;color:var(--ink-soft);letter-spacing:.02em}
+  .hint{font-size:12px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:26px;align-items:start}
+  .timer-card{
+    background:var(--card);border-radius:28px;padding:34px 30px 30px;
+    box-shadow:var(--shadow);border:1px solid rgba(30,42,36,.06);
+  }
+  .modes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:22px}
+  .mode{
+    border:1px solid var(--sage-soft);background:transparent;color:var(--ink-soft);
+    font-size:12.5px;letter-spacing:.03em;padding:8px 14px;border-radius:999px;cursor:pointer;
+    transition:background .18s ease,color .18s ease,border-color .18s ease;
+  }
+  .mode[aria-pressed="true"]{background:var(--sage);border-color:var(--sage);color:#fff}
+  .mode:hover{border-color:var(--sage)}
+  .dial{position:relative;width:min(330px,78vw);margin:0 auto;aspect-ratio:1}
+  .dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .dial .track{fill:none;stroke:var(--cream-2);stroke-width:10}
+  .dial .prog{fill:none;stroke:var(--sage);stroke-width:10;stroke-linecap:round;transition:stroke .3s ease}
+  .dial .inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+  .clock{font-family:var(--serif);font-size:clamp(44px,10vw,58px);letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
+  .phase{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-soft)}
+  .state{font-size:13px;color:var(--sage);height:18px}
+  .controls{display:flex;gap:10px;justify-content:center;margin-top:26px;flex-wrap:wrap}
+  button.big{
+    font-family:var(--sans);font-size:14px;font-weight:600;letter-spacing:.01em;
+    padding:14px 30px;border-radius:14px;border:1px solid transparent;cursor:pointer;
+    background:var(--ink);color:var(--cream);transition:transform .12s ease,background .18s ease;
+  }
+  button.big:hover{background:#2c3b33}
+  button.big:active{transform:translateY(1px)}
+  button.quiet{
+    background:transparent;border:1px solid rgba(30,42,36,.16);color:var(--ink);
+    padding:14px 20px;border-radius:14px;cursor:pointer;font-size:14px;
+  }
+  button.quiet:hover{border-color:var(--ink)}
+  .task{margin-top:24px;display:flex;gap:10px;align-items:center;justify-content:center}
+  .task input{
+    border:0;border-bottom:1px dashed rgba(30,42,36,.25);background:transparent;
+    font-family:var(--serif);font-size:16px;padding:6px 4px;color:var(--ink);
+    text-align:center;width:min(320px,70vw);outline:none;
+  }
+  .task input:focus{border-bottom-color:var(--sage)}
+  .side{display:flex;flex-direction:column;gap:18px}
+  .card{
+    background:var(--card);border-radius:22px;padding:20px 20px 18px;
+    border:1px solid rgba(30,42,36,.06);box-shadow:0 12px 30px -26px rgba(30,42,36,.5);
+  }
+  .card h2{
+    font-family:var(--serif);font-size:16px;font-weight:600;margin:0 0 2px;letter-spacing:-.01em;
+  }
+  .card p.sub{margin:0 0 16px;font-size:12px;color:var(--ink-soft)}
+  .mixer{display:flex;flex-direction:column;gap:14px}
+  .layer{display:grid;grid-template-columns:34px 1fr 44px;align-items:center;gap:10px}
+  .toggle{
+    width:34px;height:34px;border-radius:11px;border:1px solid var(--sage-soft);background:transparent;
+    cursor:pointer;display:grid;place-items:center;padding:0;color:var(--ink-soft);
+  }
+  .toggle[aria-pressed="true"]{background:var(--sage-soft);border-color:var(--sage);color:var(--ink)}
+  .toggle svg{width:17px;height:17px}
+  .layer label{font-size:13px;color:var(--ink)}
+  .layer .vol{font-size:11px;color:var(--ink-soft);text-align:right;font-variant-numeric:tabular-nums}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer;margin:0;
+  }
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--cream-2)}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--sage);
+    margin-top:-5.5px;border:2px solid var(--card);box-shadow:0 1px 3px rgba(0,0,0,.2);
+  }
+  input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--cream-2)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:2px solid var(--card);border-radius:50%;background:var(--sage)}
+  .layer .slider{grid-column:2 / span 2}
+  .layer-wrap{display:flex;flex-direction:column;gap:4px}
+  .layer-head{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px}
+  .layer-head span:last-child{font-size:11px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+  .stats{display:flex;gap:10px}
+  .stat{flex:1;background:var(--cream);border-radius:14px;padding:12px 12px 10px}
+  .stat b{display:block;font-family:var(--serif);font-size:24px;line-height:1.1;letter-spacing:-.02em}
+  .stat span{font-size:11px;color:var(--ink-soft);letter-spacing:.04em}
+  .log{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:7px}
+  .log li{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-soft);border-top:1px solid var(--cream-2);padding-top:7px}
+  .log li b{color:var(--ink);font-weight:500}
+  footer{margin-top:34px;text-align:center;font-size:11.5px;color:var(--ink-soft)}
+  footer a{color:inherit}
+  .kbd{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;border:1px solid rgba(30,42,36,.18);border-radius:4px;padding:1px 4px}
+  @media (max-width:880px){
+    main{grid-template-columns:1fr}
+    .wrap{padding:20px 16px 48px}
+    .timer-card{padding:26px 18px 24px;border-radius:22px}
+    .hint{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <b>Tempo</b><br>
+        <span>focus timer with ambient sound</span>
+      </div>
+    </div>
+    <div class="hint">space start / pause · r reset</div>
+  </header>
+
+  <main>
+    <section class="timer-card" aria-label="Timer">
+      <div class="modes" role="group" aria-label="Session length">
+        <button class="mode" data-min="25" aria-pressed="true">Focus · 25</button>
+        <button class="mode" data-min="50" aria-pressed="false">Deep · 50</button>
+        <button class="mode" data-min="90" aria-pressed="false">Long · 90</button>
+        <button class="mode" data-min="5" data-break="1" aria-pressed="false">Break · 5</button>
+      </div>
+
+      <div class="dial">
+        <svg viewBox="0 0 240 240" aria-hidden="true">
+          <circle class="track" cx="120" cy="120" r="104"></circle>
+          <circle class="prog" id="prog" cx="120" cy="120" r="104" stroke-dasharray="653.45" stroke-dashoffset="0"></circle>
+        </svg>
+        <div class="inner">
+          <div class="clock" id="clock">25:00</div>
+          <div class="phase" id="phase">ready</div>
+          <div class="state" id="state" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="big" id="startBtn">Start</button>
+        <button class="quiet" id="resetBtn">Reset</button>
+      </div>
+
+      <div class="task">
+        <input id="taskInput" type="text" placeholder="What are you working on?" aria-label="Session task">
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <h2>Soundscape</h2>
+        <p class="sub">Synthesised live in the browser — no audio files.</p>
+        <div class="mixer" id="mixer">
+          <div class="layer-wrap" data-layer="rain">
+            <div class="layer-head">
+              <button class="toggle" data-layer-btn="rain" aria-pressed="false" aria-label="Toggle rain">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 15a4 4 0 0 1 .6-7.95A5 5 0 0 1 17 8.5a3.5 3.5 0 0 1 .5 6.5"/><path d="M8 18l-1 2M12 18l-1 2M16 18l-1 2"/></svg>
+              </button>
+              <label for="rainVol">Rain</label>
+              <span class="vol" id="rainVolVal">40%</span>
+            </div>
+            <input class="slider" type="range" id="rainVol" min="0" max="100" value="40">
+          </div>
+          <div class="layer-wrap" data-layer="wind">
+            <div class="layer-head">
+              <button class="toggle" data-layer-btn="wind" aria-pressed="false" aria-label="Toggle wind">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h8"/></svg>
+              </button>
+              <label for="windVol">Wind</label>
+              <span class="vol" id="windVolVal">25%</span>
+            </div>
+            <input class="slider" type="range" id="windVol" min="0" max="100" value="25">
+          </div>
+          <div class="layer-wrap" data-layer="cafe">
+            <div class="layer-head">
+              <button class="toggle" data-layer-btn="cafe" aria-pressed="false" aria-label="Toggle café">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h2.5a2.5 2.5 0 0 1 0 5H16"/><path d="M7 5.5c0-1 1-1.5 1-2.5M11 5.5c0-1 1-1.5 1-2.5"/></svg>
+              </button>
+              <label for="cafeVol">Café</label>
+              <span class="vol" id="cafeVolVal">30%</span>
+            </div>
+            <input class="slider" type="range" id="cafeVol" min="0" max="100" value="30">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Today</h2>
+        <p class="sub" id="todayLabel">No sessions yet</p>
+        <div class="stats">
+          <div class="stat"><b id="statSessions">0</b><span>sessions</span></div>
+          <div class="stat"><b id="statMinutes">0</b><span>minutes</span></div>
+        </div>
+        <ul class="log" id="log"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <footer>Built by <a href="https://boyka-dev.pages.dev">BOYKA</a> · your sessions stay in this browser</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var STORE = "tempo.v1";
+  var state = {
+    modeMin: 25,
+    isBreak: false,
+    running: false,
+    remaining: 25 * 60 * 1000,
+    endAt: 0,
+    completed: [],
+    mix: { rain: 40, wind: 25, cafe: 30 },
+    on: { rain: false, wind: false, cafe: false },
+    task: ""
+  };
+
+  /* ---------- persistence ---------- */
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE);
+      if (!raw) return;
+      var saved = JSON.parse(raw);
+      if (saved.mix) state.mix = saved.mix;
+      if (typeof saved.task === "string") state.task = saved.task;
+      if (saved.day && saved.day.key === todayKey() && Array.isArray(saved.day.items)) state.completed = saved.day.items;
+    } catch (e) { /* ignore corrupt storage */ }
+  }
+  function save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({
+        mix: state.mix, task: state.task,
+        day: { key: todayKey(), items: state.completed }
+      }));
+    } catch (e) { /* storage may be unavailable */ }
+  }
+
+  /* ---------- audio ---------- */
+  var audio = { ctx: null, master: null, layers: {} };
+
+  function noiseBuffer(ctx, kind) {
+    var len = ctx.sampleRate * 4;
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    var data = buf.getChannelData(0);
+    var last = 0;
+    for (var i = 0; i < len; i++) {
+      var white = Math.random() * 2 - 1;
+      if (kind === "white") data[i] = white * 0.5;
+      else if (kind === "brown") { last = (last + 0.02 * white) / 1.02; data[i] = last * 3.2; }
+      else { // pink-ish
+        last = 0.98 * last + white * 0.02; data[i] = last * 4 + white * 0.12;
+      }
+    }
+    return buf;
+  }
+
+  function ensureAudio() {
+    if (audio.ctx) { if (audio.ctx.state === "suspended") audio.ctx.resume(); return audio.ctx; }
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    var ctx = new Ctx();
+    audio.ctx = ctx;
+    audio.master = ctx.createGain();
+    audio.master.gain.value = 0.9;
+    audio.master.connect(ctx.destination);
+    return ctx;
+  }
+
+  function buildLayer(name) {
+    var ctx = audio.ctx;
+    var src = ctx.createBufferSource();
+    var gain = ctx.createGain();
+    var filter = ctx.createBiquadFilter();
+    gain.gain.value = 0;
+
+    if (name === "rain") {
+      src.buffer = noiseBuffer(ctx, "white");
+      src.loop = true;
+      filter.type = "bandpass"; filter.frequency.value = 1900; filter.Q.value = 0.55;
+      var hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 600;
+      src.connect(hp); hp.connect(filter); filter.connect(gain);
+      var lfo = ctx.createOscillator(); lfo.frequency.value = 0.09;
+      var lfoGain = ctx.createGain(); lfoGain.gain.value = 220;
+      lfo.connect(lfoGain); lfoGain.connect(filter.frequency); lfo.start();
+      audio.layers.rainLfo = lfo;
+    } else if (name === "wind") {
+      src.buffer = noiseBuffer(ctx, "brown");
+      src.loop = true;
+      filter.type = "lowpass"; filter.frequency.value = 420; filter.Q.value = 0.8;
+      src.connect(filter); filter.connect(gain);
+      var lfo2 = ctx.createOscillator(); lfo2.frequency.value = 0.06;
+      var lfoGain2 = ctx.createGain(); lfoGain2.gain.value = 160;
+      lfo2.connect(lfoGain2); lfoGain2.connect(filter.frequency); lfo2.start();
+      audio.layers.windLfo = lfo2;
+    } else {
+      src.buffer = noiseBuffer(ctx, "pink");
+      src.loop = true;
+      filter.type = "bandpass"; filter.frequency.value = 480; filter.Q.value = 0.9;
+      src.connect(filter); filter.connect(gain);
+      var lfo3 = ctx.createOscillator(); lfo3.frequency.value = 0.14;
+      var lfoGain3 = ctx.createGain(); lfoGain3.gain.value = 90;
+      lfo3.connect(lfoGain3); lfoGain3.connect(filter.frequency); lfo3.start();
+      audio.layers.cafeLfo = lfo3;
+    }
+    src.connect; // noop to keep lint quiet
+    gain.connect(audio.master);
+    src.start();
+    audio.layers[name] = { src: src, gain: gain, filter: filter };
+    return audio.layers[name];
+  }
+
+  function setLayerLevel(name, pct) {
+    if (!audio.ctx) return;
+    var layer = audio.layers[name];
+    if (!layer) return;
+    var target = state.on[name] ? Math.pow(pct / 100, 1.6) * 0.55 : 0;
+    layer.gain.gain.cancelScheduledValues(audio.ctx.currentTime);
+    layer.gain.gain.linearRampToValueAtTime(target, audio.ctx.currentTime + 0.4);
+  }
+
+  function toggleLayer(name) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    if (!audio.layers[name]) buildLayer(name);
+    state.on[name] = !state.on[name];
+    var btn = document.querySelector('[data-layer-btn="' + name + '"]');
+    if (btn) btn.setAttribute("aria-pressed", state.on[name] ? "true" : "false");
+    setLayerLevel(name, state.mix[name]);
+    save();
+  }
+
+  function chime() {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach(function (freq, i) {
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = "sine"; osc.frequency.value = freq;
+      g.gain.setValueAtTime(0, now + i * 0.12);
+      g.gain.linearRampToValueAtTime(0.22, now + i * 0.12 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.12 + 2.4);
+      osc.connect(g); g.connect(audio.master);
+      osc.start(now + i * 0.12); osc.stop(now + i * 0.12 + 2.6);
+    });
+  }
+
+  /* ---------- timer ---------- */
+  var CIRC = 2 * Math.PI * 104;
+
+  function fmt(ms) {
+    var total = Math.max(0, Math.round(ms / 1000));
+    var m = Math.floor(total / 60), s = total % 60;
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+
+  function paint() {
+    var totalMs = state.modeMin * 60 * 1000;
+    var frac = totalMs > 0 ? 1 - state.remaining / totalMs : 0;
+    frac = Math.min(1, Math.max(0, frac));
+    $("clock").textContent = fmt(state.remaining);
+    $("prog").setAttribute("stroke-dashoffset", String(CIRC * (1 - frac)));
+    $("phase").textContent = state.isBreak ? "break" : (state.running ? "focusing" : "ready");
+    $("prog").style.stroke = state.isBreak ? "var(--clay)" : "var(--sage)";
+    $("startBtn").textContent = state.running ? "Pause" : (state.remaining < state.modeMin * 60 * 1000 ? "Resume" : "Start");
+    document.title = (state.running ? fmt(state.remaining) + " · " : "") + "Tempo";
+  }
+
+  function tick() {
+    if (!state.running) return;
+    state.remaining = Math.max(0, state.endAt - Date.now());
+    paint();
+    if (state.remaining <= 0) complete();
+  }
+
+  function complete() {
+    state.running = false;
+    clearInterval(state.timer);
+    state.remaining = 0;
+    paint();
+    chime();
+    if (!state.isBreak) {
+      state.completed.unshift({
+        at: new Date().toISOString(),
+        minutes: state.modeMin,
+        task: state.task || "Untitled session"
+      });
+      state.completed = state.completed.slice(0, 6);
+      save();
+      renderStats();
+      $("state").textContent = "Session complete · take a break";
+    } else {
+      $("state").textContent = "Break finished · back to it";
+    }
+    setTimeout(function () {
+      state.remaining = state.modeMin * 60 * 1000;
+      paint();
+    }, 4000);
+  }
+
+  function startPause() {
+    if (state.running) {
+      state.remaining = Math.max(0, state.endAt - Date.now());
+      state.running = false;
+      clearInterval(state.timer);
+      $("state").textContent = "Paused";
+      paint();
+      return;
+    }
+    if (state.remaining <= 0) state.remaining = state.modeMin * 60 * 1000;
+    ensureAudio();
+    state.running = true;
+    state.endAt = Date.now() + state.remaining;
+    state.timer = setInterval(tick, 250);
+    $("state").textContent = "";
+    paint();
+  }
+
+  function reset() {
+    state.running = false;
+    clearInterval(state.timer);
+    state.remaining = state.modeMin * 60 * 1000;
+    $("state").textContent = "";
+    paint();
+  }
+
+  function setMode(btn) {
+    document.querySelectorAll(".mode").forEach(function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+    state.modeMin = parseInt(btn.dataset.min, 10);
+    state.isBreak = btn.dataset.break === "1";
+    reset();
+  }
+
+  document.querySelectorAll(".mode").forEach(function (btn) {
+    btn.addEventListener("click", function () { setMode(btn); });
+  });
+  $("startBtn").addEventListener("click", startPause);
+  $("resetBtn").addEventListener("click", reset);
+
+  document.addEventListener("keydown", function (e) {
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (e.code === "Space") { e.preventDefault(); startPause(); }
+    if (e.key === "r" || e.key === "R") { reset(); }
+  });
+
+  $("taskInput").addEventListener("input", function () {
+    state.task = this.value;
+    save();
+  });
+
+  /* ---------- mixer UI ---------- */
+  ["rain", "wind", "cafe"].forEach(function (name) {
+    var slider = $(name + "Vol");
+    var label = $(name + "VolVal");
+    slider.addEventListener("input", function () {
+      state.mix[name] = parseInt(slider.value, 10);
+      label.textContent = state.mix[name] + "%";
+      if (state.on[name]) setLayerLevel(name, state.mix[name]);
+      save();
+    });
+    document.querySelector('[data-layer-btn="' + name + '"]').addEventListener("click", function () {
+      toggleLayer(name);
+    });
+  });
+
+  /* ---------- stats ---------- */
+  function renderStats() {
+    var sessions = state.completed.length;
+    var minutes = state.completed.reduce(function (a, s) { return a + s.minutes; }, 0);
+    $("statSessions").textContent = sessions;
+    $("statMinutes").textContent = minutes;
+    $("todayLabel").textContent = sessions
+      ? "Focused " + minutes + " min today"
+      : "No sessions yet — press start";
+    var log = $("log");
+    log.innerHTML = "";
+    state.completed.slice(0, 4).forEach(function (s) {
+      var li = document.createElement("li");
+      var t = new Date(s.at);
+      var hh = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+      li.innerHTML = "<b></b><span></span>";
+      li.querySelector("b").textContent = s.task;
+      li.querySelector("span").textContent = hh + " · " + s.minutes + " min";
+      log.appendChild(li);
+    });
+  }
+
+  /* ---------- boot ---------- */
+  load();
+  if (state.task) $("taskInput").value = state.task;
+  ["rain", "wind", "cafe"].forEach(function (name) {
+    $(name + "Vol").value = state.mix[name];
+    $(name + "VolVal").textContent = state.mix[name] + "%";
+  });
+  state.remaining = state.modeMin * 60 * 1000;
+  paint();
+  renderStats();
+})();
+</script>
+</body>
+</html>
